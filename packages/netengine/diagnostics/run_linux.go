@@ -1,0 +1,168 @@
+//go:build linux
+
+package diagnostics
+
+import (
+	"context"
+	"fmt"
+	"net/netip"
+	"os"
+	"os/exec"
+	"strings"
+
+	"github.com/vishvananda/netlink"
+	"golang.org/x/sys/unix"
+
+	"github.com/malise5/HomeLink-VPN/packages/netengine/platform"
+	"github.com/malise5/HomeLink-VPN/packages/netengine/routing"
+)
+
+// Run inspects the host. It reads files, netlink dumps and systemd unit state
+// only.
+func Run(ctx context.Context) Report {
+	var r Report
+	root := os.DirFS("/")
+
+	if osi, err := platform.ReadOSInfo(root); err != nil {
+		r.add("os", Fail, err.Error(), "")
+	} else {
+		r.Facts.OSID, r.Facts.OSPrettyName, r.Facts.OSFamily = osi.ID, osi.PrettyName, string(osi.Family())
+		if osi.Supported() {
+			r.add("os", OK, osi.PrettyName, "")
+		} else {
+			r.add("os", Warn, osi.PrettyName+" is not a supported gateway OS", "Use Arch Linux or Ubuntu Server 24.04 LTS for the gateway")
+		}
+	}
+
+	var uts unix.Utsname
+	if err := unix.Uname(&uts); err == nil {
+		r.Facts.Kernel = unix.ByteSliceToString(uts.Release[:])
+	}
+	if ok, err := platform.WireGuardKernel(root, r.Facts.Kernel); err != nil {
+		r.add("wireguard-kernel", Fail, err.Error(), "")
+	} else if ok {
+		r.Facts.WireGuardKernel = true
+		r.add("wireguard-kernel", OK, "available in kernel "+r.Facts.Kernel, "")
+	} else {
+		r.add("wireguard-kernel", Fail, "wireguard module not found for kernel "+r.Facts.Kernel, "Boot a kernel with WireGuard support (in-tree since Linux 5.6)")
+	}
+
+	for _, tool := range []struct{ bin, pkg string }{{"nft", "nftables"}, {"wg", "wireguard-tools"}} {
+		if p, err := exec.LookPath(tool.bin); err == nil {
+			r.add("tool-"+tool.bin, OK, p, "")
+		} else {
+			r.add("tool-"+tool.bin, Warn, tool.bin+" not installed", "Install the "+tool.pkg+" package (needed for diagnostics and recovery)")
+		}
+	}
+
+	svc, err := platform.DetectServices(ctx, platform.Systemctl{})
+	if err != nil {
+		r.add("firewall", Fail, err.Error(), "Disable one of the firewall managers")
+	} else {
+		r.Facts.FirewallFrontend, r.Facts.Docker, r.Facts.Tailscale = string(svc.Frontend), svc.Docker, svc.Tailscale
+		detail := "frontend: " + string(svc.Frontend)
+		if svc.Frontend == platform.FrontendNftables {
+			r.add("firewall", OK, detail+" (no firewall manager active)", "")
+		} else {
+			r.add("firewall", Info, detail+"; HomeLink will add tagged allow rules for its interface only", "")
+		}
+		if svc.Docker {
+			r.add("docker", Warn, "Docker is active and sets the iptables FORWARD policy to DROP",
+				"Install verifies HomeLink traffic passes Docker's chains; a gateway host without Docker is recommended")
+		}
+		if svc.Tailscale {
+			r.add("tailscale", Info, "Tailscale is active; HomeLink uses non-overlapping table, rule priorities and fwmark", "")
+		}
+	}
+
+	r.checkRouting()
+
+	if v, err := os.ReadFile("/proc/sys/net/ipv4/ip_forward"); err == nil {
+		r.Facts.IPv4Forwarding = strings.TrimSpace(string(v)) == "1"
+		if r.Facts.IPv4Forwarding {
+			r.add("ipv4-forwarding", Info, "already enabled on this host", "")
+		} else {
+			r.add("ipv4-forwarding", Info, "disabled; installation will propose enabling it (requires approval)", "")
+		}
+	}
+
+	if out, err := exec.CommandContext(ctx, "timedatectl", "show", "--property=NTPSynchronized", "--value").Output(); err == nil {
+		if strings.TrimSpace(string(out)) == "yes" {
+			r.add("time-sync", OK, "NTP synchronized", "")
+		} else {
+			r.add("time-sync", Warn, "clock not NTP-synchronized; grant expiry depends on correct time", "Enable systemd-timesyncd or chrony")
+		}
+	}
+	return r
+}
+
+func (r *Report) checkRouting() {
+	routes, err := routing.MainRoutes()
+	if err != nil {
+		r.add("uplink", Fail, "read routes: "+err.Error(), "")
+		return
+	}
+	up, err := routing.SelectUplink(routes)
+	if err != nil {
+		r.add("uplink", Fail, err.Error(), "Connect the gateway to the home router (Ethernet preferred)")
+		return
+	}
+	r.Facts.UplinkIface, r.Facts.UplinkGateway = up.Iface, up.Gateway
+	r.add("uplink", OK, fmt.Sprintf("%s via %s (metric %d)", up.Iface, up.Gateway, up.Metric), "")
+
+	var competing []string
+	for _, rt := range routes {
+		if rt.Dst.Bits() == 0 && rt.Iface != up.Iface && rt.Metric < up.Metric {
+			competing = append(competing, fmt.Sprintf("%s (%s, metric %d)", rt.Iface, rt.IfaceKind, rt.Metric))
+		}
+	}
+	if lan, ok := routing.HomeLAN(routes, up); ok {
+		r.Facts.HomeLAN = lan
+	}
+	if len(competing) > 0 {
+		r.add("default-route", Warn, "a higher-priority default route exists via "+strings.Join(competing, ", "),
+			"HomeLink pins its traffic to the uplink with policy routing; strict rp_filter on the uplink may also require src_valid_mark")
+	}
+	if r.Facts.HomeLAN.IsValid() {
+		r.add("home-lan", OK, r.Facts.HomeLAN.String(), "")
+	} else {
+		r.add("home-lan", Warn, "could not determine the uplink's connected subnet", "")
+	}
+
+	if link, err := netlink.LinkByName(up.Iface); err == nil {
+		addrs, _ := netlink.AddrList(link, netlink.FAMILY_V6)
+		ula := netip.MustParsePrefix("fc00::/7")
+		for _, a := range addrs {
+			if ip, ok := netip.AddrFromSlice(a.IP); ok && ip.IsGlobalUnicast() && !ula.Contains(ip) {
+				r.Facts.GlobalIPv6 = true
+			}
+		}
+	}
+	if r.Facts.GlobalIPv6 {
+		r.add("ipv6", Info, "uplink has a global IPv6 address; IPv6 egress stays disabled in this version", "")
+	} else {
+		r.add("ipv6", Info, "no global IPv6 on the uplink; tunnel IPv6 egress is blocked (no leaks)", "")
+	}
+
+	if used, err := routing.HostPrefixes(); err != nil {
+		r.add("tunnel-prefix", Fail, err.Error(), "")
+	} else if p, err := routing.ChooseTunnelPrefix(used); err != nil {
+		r.add("tunnel-prefix", Fail, err.Error(), "")
+	} else {
+		r.Facts.TunnelPrefix = p
+		r.add("tunnel-prefix", OK, p.String()+" is free", "")
+	}
+
+	rules, rerr := routing.HostRules()
+	tables, terr := routing.TablesInUse()
+	if rerr != nil || terr != nil {
+		r.add("routing-ids", Fail, fmt.Sprintf("read rules/tables: %v %v", rerr, terr), "")
+		return
+	}
+	ids := routing.DefaultIDs
+	if c := routing.Conflicts(ids, "hl0", rules, tables); len(c) > 0 {
+		r.add("routing-ids", Fail, strings.Join(c, "; "), "Choose alternative table/priority/fwmark values at install")
+	} else {
+		r.add("routing-ids", OK, fmt.Sprintf("table %d, priorities %d/%d, fwmark %#x/%#x are free", ids.Table, ids.PrefTunnel, ids.PrefMark, ids.Mark, ids.Mask), "")
+	}
+}

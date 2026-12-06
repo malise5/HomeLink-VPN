@@ -1,0 +1,35 @@
+name: ci-go
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.work
+      - run: make lint
+      - run: make test
+      - run: make build
+      - run: make vuln
+
+  netlab:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.work
+      - name: Install nftables and iproute2
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nftables iproute2
+      # Ubuntu 24.04 restricts unprivileged user namespaces via AppArmor, so
+      # the lab runs as root inside a fresh network namespace instead.
+      - run: make netlab NETLAB_RUN="sudo unshare -n"
