@@ -49,7 +49,8 @@ sudo homelinkctl device revoke phone
 
 Host changes (sysctls, ufw rules, Wi-Fi power saving, keep-awake, services) are made only by `sudo homelinkctl install`, which shows its plan first, journals every change, and rolls itself back unless confirmed with `sudo homelinkctl confirm`.
 `sudo homelinkctl uninstall` undoes exactly what was journaled.
-See [the checkpoint runbook](docs/runbooks/checkpoint-1.md) for a full real-hardware walk-through.
+The [installation and user manual](docs/manual/README.md) walks through setup, devices, router configuration and uninstalling.
+The [checkpoint runbook](docs/runbooks/checkpoint-1.md) is the engineering acceptance test on real hardware.
 
 The owner key (`/etc/homelink/owner.key`) is readable only by root.
 `homelink-netd` runs as the unprivileged `homelink` user with only `CAP_NET_ADMIN`, so it can verify approvals but never create them.

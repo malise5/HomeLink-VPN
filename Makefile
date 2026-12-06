@@ -6,7 +6,7 @@ BIN        := bin
 VERSION    ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS    := -s -w -X main.version=$(VERSION)
 
-.PHONY: all lint test netlab build vuln dist arch-pkg clean
+.PHONY: all lint test netlab build vuln dist arch-pkg manual clean
 
 all: lint test build
 
@@ -58,6 +58,10 @@ arch-pkg: dist
 	cp $(DIST) packaging/arch/homelink-gateway.install dist/arch/
 	sed "s/@SHA256@/$$(sha256sum $(DIST) | cut -d' ' -f1)/" packaging/arch/PKGBUILD > dist/arch/PKGBUILD
 	cd dist/arch && makepkg --force --cleanbuild
+
+# manual renders docs/manual as a PDF (needs Chrome or Chromium and poppler).
+manual:
+	python3 tools/manual/build_pdf.py
 
 clean:
 	rm -rf $(BIN) dist
