@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"github.com/vishvananda/netlink"
@@ -30,7 +31,7 @@ func Run(ctx context.Context) Report {
 		if osi.Supported() {
 			r.add("os", OK, osi.PrettyName, "")
 		} else {
-			r.add("os", Warn, osi.PrettyName+" is not a supported gateway OS", "Use Arch Linux or Ubuntu Server 24.04 LTS for the gateway")
+			r.add("os", Warn, osi.PrettyName+" is not a supported gateway OS", "Use Arch Linux for the gateway (Ubuntu Server 24.04 LTS support is planned)")
 		}
 	}
 
@@ -47,12 +48,18 @@ func Run(ctx context.Context) Report {
 		r.add("wireguard-kernel", Fail, "wireguard module not found for kernel "+r.Facts.Kernel, "Boot a kernel with WireGuard support (in-tree since Linux 5.6)")
 	}
 
-	for _, tool := range []struct{ bin, pkg string }{{"nft", "nftables"}, {"wg", "wireguard-tools"}} {
-		if p, err := exec.LookPath(tool.bin); err == nil {
-			r.add("tool-"+tool.bin, OK, p, "")
-		} else {
-			r.add("tool-"+tool.bin, Warn, tool.bin+" not installed", "Install the "+tool.pkg+" package (needed for diagnostics and recovery)")
-		}
+	// nft is required: HomeLink applies its firewall table with it. wg is
+	// optional: HomeLink configures WireGuard over netlink, and wg(8) only
+	// helps an owner inspect the tunnel by hand.
+	if p, err := exec.LookPath("nft"); err == nil {
+		r.add("tool-nft", OK, p, "")
+	} else {
+		r.add("tool-nft", Fail, "nft not installed", "Install the nftables package")
+	}
+	if p, err := exec.LookPath("wg"); err == nil {
+		r.add("tool-wg", OK, p, "")
+	} else {
+		r.add("tool-wg", Info, "wg not installed (optional)", "wireguard-tools adds 'wg show' for manual troubleshooting")
 	}
 
 	svc, err := platform.DetectServices(ctx, platform.Systemctl{})
@@ -68,7 +75,7 @@ func Run(ctx context.Context) Report {
 		}
 		if svc.Docker {
 			r.add("docker", Warn, "Docker is active and sets the iptables FORWARD policy to DROP",
-				"Install verifies HomeLink traffic passes Docker's chains; a gateway host without Docker is recommended")
+				"With ufw, HomeLink's 'route allow in on <tunnel>' rule lets tunnel traffic through; the manual's connection test (E2) confirms it")
 		}
 		if svc.Tailscale {
 			r.add("tailscale", Info, "Tailscale is active; HomeLink uses non-overlapping table, rule priorities and fwmark", "")
@@ -76,6 +83,9 @@ func Run(ctx context.Context) Report {
 	}
 
 	r.checkRouting()
+	if r.Facts.UplinkIface != "" {
+		r.checkWiFiAutoconnect(ctx, r.Facts.UplinkIface)
+	}
 
 	if v, err := os.ReadFile("/proc/sys/net/ipv4/ip_forward"); err == nil {
 		r.Facts.IPv4Forwarding = strings.TrimSpace(string(v)) == "1"
@@ -165,4 +175,35 @@ func (r *Report) checkRouting() {
 	} else {
 		r.add("routing-ids", OK, fmt.Sprintf("table %d, priorities %d/%d, fwmark %#x/%#x are free", ids.Table, ids.PrefTunnel, ids.PrefMark, ids.Mark, ids.Mask), "")
 	}
+}
+
+// checkWiFiAutoconnect warns when a Wi-Fi uplink can only connect after a
+// user logs in (NetworkManager connection restricted to a user, or its
+// password kept in that user's keyring). A gateway must come back online
+// unattended after a power cut.
+func (r *Report) checkWiFiAutoconnect(ctx context.Context, iface string) {
+	if _, err := os.Stat(filepath.Join("/sys/class/net", iface, "wireless")); err != nil {
+		return
+	}
+	conn, err := exec.CommandContext(ctx, "nmcli", "-g", "GENERAL.CONNECTION", "device", "show", iface).Output()
+	name := strings.TrimSpace(string(conn))
+	if err != nil || name == "" {
+		r.add("wifi-autoconnect", Info, "could not read the NetworkManager connection for "+iface, "Make sure the Wi-Fi connects at boot without anyone logging in")
+		return
+	}
+	out, err := exec.CommandContext(ctx, "nmcli", "-g", "connection.permissions,802-11-wireless-security.psk-flags", "connection", "show", name).Output()
+	if err != nil {
+		r.add("wifi-autoconnect", Info, "could not read Wi-Fi connection "+name, "")
+		return
+	}
+	lines := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
+	for len(lines) < 2 {
+		lines = append(lines, "")
+	}
+	if problem := WiFiAutoconnectProblem(lines[0], lines[1]); problem != "" {
+		r.add("wifi-autoconnect", Warn, fmt.Sprintf("Wi-Fi %q %s, so after a reboot the gateway stays offline until someone logs in", name, problem),
+			"Make the connection system-wide: see 'Wi-Fi must connect without login' in the HomeLink manual")
+		return
+	}
+	r.add("wifi-autoconnect", OK, fmt.Sprintf("Wi-Fi %q connects at boot without a login", name), "")
 }

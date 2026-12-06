@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/netip"
+	"strconv"
 	"strings"
 )
 
@@ -84,4 +85,24 @@ func (r Report) WriteText(w io.Writer) error {
 	}
 	_, err := io.WriteString(w, b.String())
 	return err
+}
+
+// WiFiAutoconnectProblem explains why a NetworkManager Wi-Fi connection with
+// these connection.permissions and psk-flags values cannot connect before a
+// user logs in, or returns "" if it can.
+func WiFiAutoconnectProblem(permissions, pskFlags string) string {
+	if strings.TrimSpace(permissions) != "" {
+		return "is available only to " + strings.ReplaceAll(strings.TrimSpace(permissions), "\\:", ":")
+	}
+	flags, err := strconv.Atoi(strings.TrimSpace(pskFlags))
+	if err != nil {
+		return "" // open network or flags not reported
+	}
+	if flags&0x1 != 0 { // NM_SETTING_SECRET_FLAG_AGENT_OWNED
+		return "keeps its password in a user's keyring"
+	}
+	if flags&0x2 != 0 { // NM_SETTING_SECRET_FLAG_NOT_SAVED
+		return "asks for its password every time"
+	}
+	return ""
 }
