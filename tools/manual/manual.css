@@ -1,0 +1,425 @@
+/* HomeLink manual: print stylesheet (rendered by Chrome's print engine). */
+
+:root {
+  --ink: #0f1a2a;
+  --ink-2: #3b4a5e;
+  --muted: #6b7a8f;
+  --line: #dde3ea;
+  --paper: #ffffff;
+  --tint: #f4f7fa;
+  --brand: #0f766e;        /* teal */
+  --brand-dark: #0b4f4a;
+  --brand-tint: #e6f4f2;
+  --navy: #0b1b2b;
+  --warn: #b45309;
+  --warn-tint: #fff7e8;
+  --undo: #6d28d9;
+  --undo-tint: #f4effe;
+  --code-bg: #0e1726;
+  --code-ink: #e5edf7;
+}
+
+@page {
+  size: A4;
+  margin: 22mm 18mm 20mm 18mm;
+
+  @top-left {
+    content: "HomeLink Gateway";
+    font: 600 8pt "Inter", sans-serif;
+    color: #0f766e;
+    letter-spacing: 0.04em;
+    vertical-align: bottom;
+    padding-bottom: 4mm;
+  }
+  @top-right {
+    content: "Installation & User Manual  ·  v@VERSION@";
+    font: 400 8pt "Inter", sans-serif;
+    color: #6b7a8f;
+    vertical-align: bottom;
+    padding-bottom: 4mm;
+  }
+  @bottom-left {
+    content: "© 2026 HomeLink";
+    font: 400 7.5pt "Inter", sans-serif;
+    color: #9aa7b8;
+    vertical-align: top;
+    padding-top: 4mm;
+  }
+  @bottom-right {
+    content: counter(page) " / " counter(pages);
+    font: 600 8pt "Inter", sans-serif;
+    color: #3b4a5e;
+    vertical-align: top;
+    padding-top: 4mm;
+  }
+}
+
+@page cover {
+  margin: 0;
+  @top-left { content: none; }
+  @top-right { content: none; }
+  @bottom-left { content: none; }
+  @bottom-right { content: none; }
+}
+
+* { box-sizing: border-box; }
+
+html {
+  font-family: "Inter", "Noto Sans", sans-serif;
+  font-size: 9.6pt;
+  line-height: 1.55;
+  color: var(--ink);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  font-feature-settings: "cv11", "ss01", "tnum" 0;
+}
+
+body { margin: 0; }
+
+/* ---------- Cover ---------- */
+
+.cover {
+  page: cover;
+  position: relative;
+  width: 210mm;
+  height: 297mm;
+  overflow: hidden;
+  color: #fff;
+  background:
+    radial-gradient(120mm 120mm at 85% 18%, rgba(20, 184, 166, 0.35), transparent 70%),
+    radial-gradient(160mm 140mm at 0% 100%, rgba(15, 118, 110, 0.45), transparent 70%),
+    linear-gradient(160deg, #0b1b2b 0%, #0d2436 55%, #0b1b2b 100%);
+  break-after: page;
+  padding: 26mm 22mm 22mm 22mm;
+  display: flex;
+  flex-direction: column;
+}
+
+.cover .grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 12mm 12mm;
+}
+
+.cover .brand { display: flex; align-items: center; gap: 4mm; position: relative; }
+.cover .brand svg { width: 14mm; height: 14mm; }
+.cover .brand span { font: 700 15pt "Inter Display", "Inter", sans-serif; letter-spacing: 0.01em; }
+
+.cover .title-block { margin-top: 58mm; position: relative; }
+.cover .eyebrow {
+  font: 600 9pt "Inter", sans-serif;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #5eead4;
+}
+.cover h1 {
+  color: #fff;
+  font: 800 44pt/1.02 "Inter Display", "Inter", sans-serif;
+  margin: 5mm 0 0 0;
+  letter-spacing: -0.02em;
+}
+.cover .subtitle {
+  font: 400 15pt/1.4 "Inter", sans-serif;
+  color: #c9d6e3;
+  margin-top: 6mm;
+  max-width: 140mm;
+}
+
+.cover .meta {
+  display: flex;
+  gap: 8mm;
+  margin-top: 14mm;
+  position: relative;
+}
+.cover .meta div { border-left: 0.6mm solid #14b8a6; padding-left: 3mm; }
+.cover .meta b { display: block; font: 600 7.5pt "Inter", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: #8fb3c9; }
+.cover .meta span { font: 600 11pt "Inter", sans-serif; }
+
+.cover .features {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5mm;
+  position: relative;
+}
+.cover .feature {
+  background: rgba(255, 255, 255, 0.06);
+  border: 0.3mm solid rgba(255, 255, 255, 0.12);
+  border-radius: 3mm;
+  padding: 5mm;
+}
+.cover .feature b { display: block; font: 700 10.5pt "Inter", sans-serif; margin-bottom: 1.5mm; }
+.cover .feature span { font: 400 8.5pt/1.45 "Inter", sans-serif; color: #b8c7d6; }
+.cover .foot { margin-top: 9mm; font: 400 8pt "Inter", sans-serif; color: #7f97ab; position: relative; }
+
+/* ---------- Contents ---------- */
+
+.toc { break-after: page; }
+.toc h2 { break-before: auto; margin-top: 0; }
+.toc ol { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0; }
+.toc a { color: inherit; text-decoration: none; display: flex; align-items: baseline; gap: 2mm; }
+.toc .l1 > a { font-weight: 650; font-size: 9.6pt; padding: 1.5mm 0 0.6mm; border-top: 0.25mm solid var(--line); margin-top: 1mm; }
+.toc .l1:first-child > a { border-top: 0; }
+.toc .l2 > a { font-size: 8.4pt; color: var(--ink-2); padding: 0.35mm 0 0.35mm 6mm; line-height: 1.35; }
+.toc .guide-block { break-inside: avoid; }
+.toc ol.cols { columns: 2; column-gap: 9mm; margin-top: 1mm; }
+.toc ol.cols .l2 > a { padding-left: 0; }
+.toc ol.cols li { break-inside: avoid; }
+.toc .fill { flex: 1; border-bottom: 0.3mm dotted #b9c3cf; transform: translateY(-1mm); }
+.toc .pg { font-variant-numeric: tabular-nums; color: var(--brand-dark); font-weight: 600; min-width: 7mm; text-align: right; }
+.toc .group:first-of-type { margin-top: 2mm; }
+.toc .group {
+  font: 700 7.5pt "Inter", sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--brand);
+  margin: 7mm 0 1mm;
+}
+
+/* ---------- Headings ---------- */
+
+h1, h2, h3, h4 { font-family: "Inter Display", "Inter", sans-serif; color: var(--ink); hyphens: none; break-after: avoid; }
+
+.doc-title {
+  break-before: page;
+  margin: 0 0 6mm;
+  padding: 8mm 9mm;
+  background: linear-gradient(135deg, var(--navy), #11314a);
+  color: #fff;
+  border-radius: 3mm;
+}
+.doc-title .eyebrow { font: 600 7.5pt "Inter", sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: #5eead4; }
+.doc-title h1 { color: #fff; font-size: 22pt; font-weight: 800; margin: 2mm 0 0; letter-spacing: -0.01em; }
+
+h2 {
+  break-before: page;
+  font-size: 19pt;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  margin: 0 0 5mm;
+  padding-bottom: 3mm;
+  border-bottom: 0.7mm solid var(--brand);
+}
+h2.part { border-bottom: 0; padding-bottom: 0; }
+.manual > h2:first-of-type { break-before: auto; margin-top: 8mm; }
+h2.part .kicker {
+  display: block;
+  font: 700 8pt "Inter", sans-serif;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--brand);
+  margin-bottom: 1.5mm;
+}
+h2.part .name { display: block; padding-bottom: 3mm; border-bottom: 0.7mm solid var(--brand); }
+.router h2 { break-before: auto; margin-top: 9mm; font-size: 15pt; border-bottom-width: 0.45mm; }
+
+h3 {
+  font-size: 12.5pt;
+  font-weight: 700;
+  margin: 7mm 0 2.5mm;
+  color: var(--brand-dark);
+}
+h4 { font-size: 10.5pt; font-weight: 700; margin: 5mm 0 2mm; }
+
+p { margin: 0 0 2.6mm; orphans: 3; widows: 3; }
+strong { font-weight: 650; }
+a { color: var(--brand-dark); text-decoration: none; border-bottom: 0.2mm solid #9fd3cc; }
+
+/* ---------- Lists ---------- */
+
+ul, ol { margin: 0 0 3mm; padding-left: 5.5mm; }
+li { margin: 0.8mm 0; }
+li > p { margin: 0 0 1.4mm; }
+ul li::marker { color: var(--brand); }
+
+ol.steps { list-style: none; counter-reset: step; padding-left: 0; }
+ol.steps > li {
+  break-inside: avoid;
+  counter-increment: step;
+  position: relative;
+  padding-left: 9.5mm;
+  margin: 2.4mm 0 3mm;
+}
+ol.steps > li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0.1mm;
+  width: 6mm;
+  height: 6mm;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  font: 700 8.5pt/6mm "Inter", sans-serif;
+  text-align: center;
+}
+
+/* ---------- Code ---------- */
+
+code {
+  font-family: "Liberation Mono", "Adwaita Mono", monospace;
+  font-size: 0.86em;
+  background: var(--tint);
+  border: 0.2mm solid var(--line);
+  border-radius: 1mm;
+  padding: 0.1mm 1mm;
+  overflow-wrap: anywhere;
+}
+a code { border: 0; background: transparent; padding: 0; }
+
+.code {
+  break-inside: avoid;
+  margin: 2mm 0 3.4mm;
+  border-radius: 2.2mm;
+  overflow: hidden;
+}
+.code .label {
+  font: 700 6.8pt "Inter", sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  padding: 1.6mm 3.5mm;
+}
+.code pre {
+  margin: 0;
+  padding: 3mm 3.5mm 3.2mm;
+  font-family: "Liberation Mono", "Adwaita Mono", monospace;
+  font-size: 7.9pt;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.code.cmd { background: var(--code-bg); }
+.code.cmd .label { color: #5eead4; background: #0a121f; }
+.code.cmd pre { color: var(--code-ink); }
+.code.cmd .prompt { color: #5eead4; user-select: none; }
+.code.cmd .comment { color: #7e93ab; }
+.code.out { background: var(--tint); border: 0.25mm solid var(--line); }
+.code.out .label { color: var(--muted); background: #eaeff4; }
+.code.out pre { color: #24344a; }
+.code.out.wide pre { font-size: 6.6pt; }
+
+/* ---------- Tables ---------- */
+
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin: 2mm 0 4mm;
+  font-size: 8.6pt;
+  line-height: 1.45;
+  border: 0.25mm solid var(--line);
+  border-radius: 2mm;
+  overflow: hidden;
+}
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th {
+  background: var(--brand-tint);
+  color: var(--brand-dark);
+  text-align: left;
+  font-weight: 700;
+  font-size: 8pt;
+  padding: 2mm 2.6mm;
+  border-bottom: 0.3mm solid #b7ddd7;
+}
+td { padding: 1.8mm 2.6mm; vertical-align: top; border-top: 0.2mm solid var(--line); }
+tbody tr:first-child td { border-top: 0; }
+tbody tr:nth-child(even) td { background: #fafbfd; }
+td code, th code { font-size: 0.84em; }
+td code { overflow-wrap: normal; word-break: keep-all; }
+
+/* ---------- Callouts ---------- */
+
+.callout {
+  break-inside: avoid;
+  margin: 3mm 0 4mm;
+  padding: 3.2mm 4mm 3.2mm 12mm;
+  border-radius: 2.2mm;
+  background: var(--brand-tint);
+  border: 0.25mm solid #b7ddd7;
+  position: relative;
+}
+.callout::before {
+  content: "i";
+  position: absolute;
+  left: 3.6mm;
+  top: 3.3mm;
+  width: 5mm;
+  height: 5mm;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  font: italic 700 8pt/5mm Georgia, serif;
+  text-align: center;
+}
+.callout p:last-child { margin-bottom: 0; }
+.callout.warn { background: var(--warn-tint); border-color: #f3d3a1; }
+.callout.warn::before { content: "!"; background: var(--warn); font: 800 8.5pt/5mm "Inter", sans-serif; }
+
+p.undo, p.changed {
+  break-inside: avoid;
+  padding: 2.2mm 3.4mm;
+  border-radius: 1.8mm;
+  font-size: 8.9pt;
+}
+p.undo { background: var(--undo-tint); border-left: 1mm solid var(--undo); }
+p.undo strong:first-child { color: var(--undo); }
+p.changed { background: var(--tint); border-left: 1mm solid #94a3b8; }
+
+/* ---------- Figures ---------- */
+
+figure { margin: 3mm 0 4.5mm; break-inside: avoid; text-align: center; }
+figure img {
+  max-width: 100%;
+  border: 0.3mm solid var(--line);
+  border-radius: 2mm;
+  box-shadow: 0 1.2mm 3.5mm rgba(15, 26, 42, 0.12);
+}
+figcaption { font-size: 7.8pt; color: var(--muted); margin-top: 2mm; }
+.shot {
+  display: inline-block; /* monolithic: never split across pages */
+  vertical-align: top;
+  margin: 2.5mm 0 3mm;
+  border-radius: 4mm;
+  border: 0.8mm solid #1f2937;
+  overflow: hidden;
+  box-shadow: 0 1.5mm 4mm rgba(15, 26, 42, 0.2);
+  break-inside: avoid;
+}
+img.phone { display: block; width: 52mm !important; height: auto; }
+img.phone.form { width: 62mm !important; }
+
+/* ---------- Flow diagram ---------- */
+
+.flow {
+  break-inside: avoid;
+  margin: 3mm 0 5mm;
+  padding: 6mm 4mm 5mm;
+  border-radius: 3mm;
+  background: linear-gradient(180deg, #f6faf9, #eef5f4);
+  border: 0.25mm solid #cfe6e2;
+}
+.flow .row { display: flex; align-items: center; justify-content: space-between; }
+.flow .node {
+  width: 30mm;
+  min-height: 19mm;
+  background: #fff;
+  border: 0.3mm solid #cfdce6;
+  border-radius: 2.4mm;
+  padding: 2.4mm 2mm;
+  text-align: center;
+  box-shadow: 0 0.8mm 2mm rgba(15, 26, 42, 0.06);
+}
+.flow .node.hl { border: 0.5mm solid var(--brand); background: var(--brand-tint); }
+.flow .node b { display: block; font-size: 8.4pt; line-height: 1.25; }
+.flow .node span { display: block; font-size: 6.8pt; color: var(--muted); margin-top: 1mm; line-height: 1.3; }
+.flow .icon { font-size: 13pt; line-height: 1; margin-bottom: 1.2mm; display: block; }
+.flow .arrow { flex: 1; text-align: center; color: var(--brand); font-size: 6.4pt; line-height: 1.2; padding: 0 1mm; }
+.flow .arrow i { display: block; font-style: normal; font-size: 14pt; line-height: 1; color: var(--brand); }
+.flow .legend { margin-top: 4mm; font-size: 7.6pt; color: var(--ink-2); text-align: center; }
+
+hr { display: none; }

@@ -33,3 +33,18 @@ func TestReportReadyAndText(t *testing.T) {
 		t.Errorf("expected blocking result:\n%s", sb.String())
 	}
 }
+
+func TestWiFiAutoconnectProblem(t *testing.T) {
+	cases := []struct{ perms, flags, want string }{
+		{"", "0", ""},
+		{"", "", ""},
+		{`user\:malise`, "1", "is available only to user:malise"},
+		{"", "1", "keeps its password in a user's keyring"},
+		{"", "2", "asks for its password every time"},
+	}
+	for _, c := range cases {
+		if got := WiFiAutoconnectProblem(c.perms, c.flags); got != c.want {
+			t.Errorf("(%q, %q) = %q, want %q", c.perms, c.flags, got, c.want)
+		}
+	}
+}
