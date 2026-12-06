@@ -1,0 +1,28 @@
+[Unit]
+Description=HomeLink: keep the gateway awake while it serves devices
+Documentation=https://github.com/malise5/HomeLink-VPN
+# Installed and enabled only by 'homelinkctl install' (unless --allow-suspend).
+PartOf=homelink-netd.service
+After=homelink-netd.service
+
+[Service]
+Type=simple
+# Blocks suspend and the lid-close action while running; stopping the unit
+# releases the lock immediately.
+ExecStart=/usr/bin/systemd-inhibit --what=sleep:handle-lid-switch --who=HomeLink --why="Gateway is serving remote devices" --mode=block /usr/bin/sleep infinity
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,43 @@
+# Maintainer: HomeLink maintainers
+# Built from a local source tarball: run 'make arch-pkg' from the repository.
+pkgname=homelink-gateway
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="HomeLink gateway: owner-approved WireGuard access to your home internet connection"
+arch=('x86_64')
+url="https://github.com/malise5/HomeLink-VPN"
+license=('MIT')
+depends=('nftables' 'iw' 'systemd')
+makedepends=('go')
+optdepends=('ufw: supported firewall frontend'
+            'wireguard-tools: wg(8) for troubleshooting')
+options=('!debug')
+install=homelink-gateway.install
+source=("homelink-${pkgver}.tar.gz")
+sha256sums=('@SHA256@')
+
+build() {
+  cd "homelink-${pkgver}"
+  export CGO_ENABLED=0
+  export GOFLAGS="-trimpath -mod=readonly -modcacherw"
+  for cmd in homelinkctl homelink-netd; do
+    go build -ldflags "-s -w -X main.version=${pkgver}" -o "bin/${cmd}" "./services/gateway-agent/cmd/${cmd}"
+  done
+}
+
+check() {
+  cd "homelink-${pkgver}"
+  go test ./packages/netengine/... ./services/gateway-agent/...
+}
+
+package() {
+  cd "homelink-${pkgver}"
+  install -Dm755 bin/homelinkctl "${pkgdir}/usr/bin/homelinkctl"
+  install -Dm755 bin/homelink-netd "${pkgdir}/usr/bin/homelink-netd"
+  install -Dm644 packaging/systemd/homelink-netd.service "${pkgdir}/usr/lib/systemd/system/homelink-netd.service"
+  install -Dm644 packaging/systemd/homelink-inhibit.service "${pkgdir}/usr/lib/systemd/system/homelink-inhibit.service"
+  install -Dm644 packaging/sysusers.d/homelink.conf "${pkgdir}/usr/lib/sysusers.d/homelink.conf"
+  install -Dm644 packaging/tmpfiles.d/homelink.conf "${pkgdir}/usr/lib/tmpfiles.d/homelink.conf"
+  install -Dm644 packaging/modules-load.d/homelink.conf "${pkgdir}/usr/lib/modules-load.d/homelink.conf"
+  install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

@@ -1,0 +1,19 @@
+post_install() {
+  # The package installs files only; nothing on the host changes until the
+  # owner runs 'homelinkctl install' and confirms.
+  modprobe wireguard 2>/dev/null || true
+  cat <<'MSG'
+==> HomeLink installed. Next steps:
+    sudo homelinkctl diagnose
+    sudo homelinkctl init --endpoint <your public IP>
+    sudo homelinkctl install --dry-run
+MSG
+}
+
+pre_remove() {
+  # Undo the journaled host changes (firewall rules, sysctls, services) so
+  # nothing is left behind. Owner key and devices are kept.
+  if [ -e /etc/homelink/install.json ]; then
+    /usr/bin/homelinkctl uninstall || echo "==> 'homelinkctl uninstall' failed; the journal is kept at /etc/homelink/install.json"
+  fi
+}
